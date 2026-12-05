@@ -1,293 +1,160 @@
 # CerebroVision
 
-## Product status
+**A research-only brain MRI tumor-classification prototype by JAI SURYA P.**
 
-CerebroVision is an experimental research demonstration, not a medical device or
-diagnostic tool. The included dataset contains 3,064 MRI slices from 233 patients
-across three tumor categories; it does not contain normal scans. The web app
-therefore reports only a best match among those three categories and cannot
-determine whether a tumor is present or absent.
+CerebroVision is a ResNet50 image-classification project with scripts for
+preparing data and training a model, a command-line prediction tool, and a
+Flask web interface.
 
-The previously stated 99.3% accuracy is not a validated product claim and has
-been removed. The bundled model is a legacy artifact; a patient-separated
-evaluation and independent clinical validation are still required before
-considering any clinical use.
+> **Research use only.** This software is not a medical device and does not
+> provide a diagnosis. The model was trained on tumor cases from three
+> categories only; it has no normal-scan class and will always return a best
+> match among those tumor categories. Do not use its output to make medical
+> or treatment decisions.
 
-## ResNet50 Neural Network Architecture
+## What is included
 
-![NN image](https://www.researchgate.net/publication/331364877/figure/fig3/AS:741856270901252@1553883726825/Left-ResNet50-architecture-Blocks-with-dotted-line-represents-modules-that-might-be.png)
+- Local scripts to extract and prepare the source dataset.
+- Patient-grouped train, validation, and test splits.
+- CPU-oriented training with epoch checkpoints and automatic resume.
+- A command-line inference tool and a Flask upload interface.
+- An optional JSON prediction API.
+
+Dataset files, sample MRI scans, and trained model weights are not stored in
+this repository. You will need to download the dataset and train a model before
+running predictions.
 
 ## Dataset
 
-We have used [brain tumor dataset](https://figshare.com/articles/brain_tumor_dataset/1512427) posted by **Jun Cheng** on [figshare.com](figshare.com).
+The project uses the [brain tumor dataset by Jun Cheng on Figshare](https://figshare.com/articles/brain_tumor_dataset/1512427).
+It contains 3,064 T1-weighted contrast-enhanced MRI slices from 233 patients:
 
-The dataset contains 3,064 T1-weighted contrast-enhanced images from 233
-patients, with meningioma (708 slices), glioma (1,426 slices), and pituitary
-tumor (930 slices). These are slices, not independent patients.
+| Class | Slices |
+| --- | ---: |
+| Meningioma | 708 |
+| Glioma | 1,426 |
+| Pituitary tumor | 930 |
 
-Raw and prepared dataset files, sample MRI images, and trained model weights
-are excluded from this repository. Follow the training steps below to recreate
-the dataset and model locally.
+These are image slices, not independent patients. The dataset contains tumor
+cases only, so the classifier cannot distinguish a tumor scan from a normal
+scan. Follow the dataset source's terms when downloading or using the data.
 
-## Modules
+## Set up
 
-* [brain_tumor_dataset_preparation.ipynb](brain_tumor_dataset_preparation.ipynb) - An IPython notebook that contains preparation and preprocessing of dataset for training, validation and testing.
+Use Python 3 and install the project dependencies:
 
-* [torch_brain_tumor_classifier.ipynb](torch_brain_tumor_classifier.ipynb) - An IPython notebook that contains all the steps, processes and results of training, validating and testing our brain tumor classifier.
+```powershell
+python -m pip install -r requirements.txt
+```
 
-* [inference.py](inference.py) - Shared image validation, model loading, and experimental classification logic.
-* [test.py](test.py) - A command-line interface for the same inference path used by the web app.
-* [deploy.py](deploy.py) - A python script integrated with Flask server, that starts the Web Interface on local server where user can upload MRI image of brain and get classification results.
-* [app.py](app.py) - An optional local JSON API; the main web app does not require a separate API process.
+## Prepare data and train
 
-## Training on your own machine (CPU)
+1. Download the dataset archive from [Figshare](https://figshare.com/articles/brain_tumor_dataset/1512427).
+2. Extract its nested `.mat` files into `raw_mat_data`:
 
-The original notebooks (`brain_tumor_dataset_preparation.ipynb` and
-`torch_brain_tumor_classifier.ipynb`) only run inside Google Colab with a
-mounted Google Drive and a GPU. If you're training locally on a CPU, use the
-two new scripts instead — they do the same job without Colab, and they never
-lose training progress:
-
-1. **Extract the dataset.** The figshare download (e.g. `1512427.zip`) is a
-   zip *of zips* — the top-level file contains 4 more zip files, each full of
-   numbered `.mat` files. `extract_dataset.py` unpacks all of that nesting
-   and collects every `.mat` file into one flat folder automatically:
-
-   ```bash
-   python extract_dataset.py --zip "C:\Users\JAISURIYA\Downloads\1512427.zip" --out raw_mat_data
+   ```powershell
+   python extract_dataset.py --zip "C:\path\to\1512427.zip" --out raw_mat_data
    ```
 
-   (Use whatever path matches where you actually downloaded the zip — on
-   Windows, keep it in quotes since the path contains spaces/backslashes.)
+3. Convert the files to resized images and patient-grouped training data:
 
-2. **Prepare the dataset** — convert the raw `.mat` files into images + a pickle file:
-
-   ```bash
+   ```powershell
    python prepare_dataset.py --mat-dir raw_mat_data --img-size 224
    ```
 
-   This writes `dataset/bt_images/`, `dataset/labels.pickle` and
-   `dataset/patient_grouped_training_data.pickle`, including patient identifiers
-   from each source `.mat` file. `--img-size 224` is a CPU-friendly default
-   (the original notebook used 512, which is much slower to train on CPU for
-   very little accuracy gain — raise it later if you want to experiment).
+   This creates `dataset/bt_images/` and the training data pickle used by
+   `train.py`.
 
-3. **Train**:
+4. Train the model:
 
-   ```bash
+   ```powershell
    python train.py --epochs 30 --batch-size 8
    ```
 
-   - Saves a checkpoint to `models/checkpoint.pth.tar` after **every single
-     epoch** (model weights, optimizer state, loss/accuracy history).
-   - Training, validation, and test sets are separated by patient ID so slices
-     from one patient cannot leak across splits. Validation/test transforms
-     are deterministic; augmentation is only applied to training data.
-   - If training is interrupted for any reason — you stop it with Ctrl+C,
-     the machine sleeps, the process crashes — rerun the command to resume.
-     Checkpoints made with the old image-level split are rejected; move the
-     legacy `models/checkpoint.pth.tar` aside before beginning this new split.
-   - The best model (by validation loss) is saved separately and permanently
-     to `models/cerebrovision_resnet50_model.pt` — this is the file
-     `inference.py` loads for predictions, and it is only ever
-     replaced by a *better* model, never a worse one.
-   - Loss/accuracy curves are saved to `results/loss_metrics.png` and
-     `results/accuracy_metrics.png` when training finishes. The final held-out
-     test run also prints per-class precision/recall/F1 and a confusion matrix.
+Training runs on the CPU. The model uses a ResNet50 initialized with
+ImageNet-pretrained weights, which may be downloaded by TorchVision if they
+are not already cached. Training creates:
 
-   CPU training is considerably slower than the GPU setup the original
-   project used — expect well over an hour for the full run depending on
-   your machine and dataset size. That's exactly why the checkpointing
-   above matters: you can safely pause and resume across multiple sessions.
+- `models/checkpoint.pth.tar` — resumable training state saved after each
+  completed epoch.
+- `models/cerebrovision_resnet50_model.pt` — the best model selected by
+  validation loss.
+- Training plots and evaluation output under `results/`.
 
-   **Train in short, timed sessions instead of guessing an epoch count:**
+Training resumes automatically when a compatible checkpoint exists. For
+shorter sessions, set a time limit and repeat the same command later:
 
-   ```bash
-   python train.py --minutes 20
-   ```
+```powershell
+python train.py --minutes 20
+```
 
-   This trains for about 20 minutes, then stops and checkpoints cleanly —
-   same as Ctrl+C, just automatic. Run the exact same command again later
-   to pick up right where it left off. Repeat as many times as you like
-   until training finishes (or you're happy with the accuracy).
+The training script separates patients between training, validation, and test
+sets to reduce patient-level data leakage. Results from this dataset are
+experimental and are not independent clinical validation.
 
-   Other handy flags:
-   - `--threads N` — CPU threads to use (defaults to every core on your machine)
-   - `--progress-every N` — print a progress line every N training batches
-     (default 20) so a long epoch doesn't look stuck; set to `0` to disable
+## Run predictions
 
-## Running the classifier
+The trained model must exist at
+`models/cerebrovision_resnet50_model.pt`.
 
-The model file must exist at
-`models/cerebrovision_resnet50_model.pt`. Model weights are not included;
-generate this file by following the training steps above. It has not been
-independently validated using patient-separated testing.
+### Command line
 
-Before running the programs, kindly install the requirements as given in Requirements section of this README.
+```powershell
+python test.py "C:\path\to\brain_mri.jpg"
+```
 
-* Install dependencies with `python -m pip install -r requirements.txt`.
-* Use the [test.py](test.py) script for a command-line prediction:
-  * `python test.py path/to/your_mri.jpg`
+PNG and JPEG images are supported.
 
-* Start the single-process web app with Waitress:
-  * `python deploy.py`
-  * It listens on `127.0.0.1:3000` by default. `HOST` and `PORT` environment
-    variables can change the bind address. For public access, place it behind
-    an HTTPS reverse proxy and configure host-level rate limits; do not expose
-    the development Flask server directly.
-  * Uploads are limited to five per IP per minute. Local runs use in-memory
-    rate-limit counters. For a production deployment, set `APP_ENV=production`
-    and configure `RATELIMIT_STORAGE_URI` to a shared Redis service; startup
-    refuses the in-memory limiter in production mode.
-  * `/healthz` reports process health and `/readyz` checks the model and
-    configured rate-limit store.
-  * For a production launch behind a local HTTPS proxy:
-    ```powershell
-    $env:APP_ENV = "production"
-    $env:RATELIMIT_STORAGE_URI = "redis://localhost:6379/0"
-    $env:TRUSTED_PROXY_HOPS = "1"
-    python deploy.py
-    ```
-    For hosted environments use a private TLS-enabled Redis endpoint and
-    provide its URL through a secret manager. Set the trusted hop count to
-    match your reverse-proxy topology. The proxy must overwrite forwarded
-    headers, not append untrusted client values.
-* `python app.py` optionally starts the JSON API on `127.0.0.1:5000`; it is not
-  required when using the web app.
+### Web interface
 
-Uploads are limited to 8 MB, validated as PNG/JPEG, processed in memory, and
-not written to the static directory by the web app. Configure production
-logging, privacy/retention policies, HTTPS, and monitoring at the deployment
-layer.
+```powershell
+python deploy.py
+```
 
-No model output should be used for diagnosis or treatment. Clinical use would
-require suitable normal-scan data, independent patient/site validation,
-clinical oversight, and applicable regulatory and quality-system work.
+By default, the interface listens on `127.0.0.1:3000`. It accepts PNG or JPEG
+uploads up to 8 MB and limits uploads to five per IP per minute. Uploaded image
+bytes are processed for the request and are not written to disk by this app.
 
-## Screenshots (Results & Web Interface)
+For production deployment, use a properly configured HTTPS reverse proxy and
+set `APP_ENV=production` with a shared Redis URL in
+`RATELIMIT_STORAGE_URI`. Configure `TRUSTED_PROXY_HOPS` to match the proxy
+topology. Do not expose a development server directly to the internet.
 
-The following screenshots and plots are historical project artifacts and are
-not evidence of clinical performance.
+### Optional JSON API
 
-### Web Interface
+Run the local API with:
 
-#### Home Page
+```powershell
+python app.py
+```
 
-![index](results/web1.png)
+It listens on `127.0.0.1:5000`. Send a multipart `POST` request to `/predict`
+with the image in a field named `file`. The API also provides `/healthz` and
+`/readyz` endpoints. `app.py` uses Flask's development server and is intended
+for local use, not direct production exposure.
 
-#### Classification Results via Web Interface
+## Repository contents
 
-![class 1](results/web2.png)
+- `extract_dataset.py` — unpack the downloaded Figshare archive.
+- `prepare_dataset.py` — convert `.mat` files to images and training data.
+- `train.py` — train, evaluate, and checkpoint the classifier.
+- `inference.py` — shared image validation and prediction logic.
+- `test.py` — command-line prediction interface.
+- `deploy.py` — Waitress-hosted web interface.
+- `app.py` — optional local JSON API.
+- `tests/` — automated tests.
+- `results/` — project screenshots and historical evaluation plots; these are
+  not evidence of clinical performance.
 
-![class 2](results/web3.png)
+## Credits
 
-![class 3](results/web4.png)
+Project author and maintainer: **JAI SURYA P**.
 
-### Classifier Evaluation
-
-#### Loss Graph
-
-![Loss Metrics](results/loss_metrics.png)
-
-#### Accuracy Graph
-
-![Accuracy Metrics](results/accuracy_metrics.png)
-
-#### Confusion Matrix on Test set
-
-![Confusion Matrix](results/cm.png)
-
-## Requirements
-
-Python 3 is required.
-
-### Computational Specifications
-
-Project done using Google Colab with follwing specifications:
-
-* Ubuntu 18.04 64-bit OS
-* 12 GB DDR4 RAM
-* 16 GB NVidia Tesla P100 GPU
-* 40 GB of Non-Persistent Storage
-
-### Library Requirements
-
-We'll be using the following libraries to complete our classification problem:
-
-* **Numpy** - For linear algebra operations
-* **Torch** - Pytorch Deep Learning Framework
-* **OS** - To use Operating System methods
-* **Random** - To set random seed at specific places where random operations take place just so it happens the same way everytime it is executed
-* **Pandas** - To create DataFrame, CSV files, etc
-* **Time** - To perform date time operations
-* **Seaborn** - For sophisticated visualization
-* **Pickle** - To save and load binary files of our training data
-* **Scikit-Learn** - Machine learning framework for patient-grouped splitting and evaluation
-* **Matplotlib** - To visualize images, losses and accuracy
-* **Google Colab Drive** - To mount Google Drive so we can perform storage and loading operations using it (Only available on Google Colab)
-
-The above mentioned libraries comes pre-installed and pre-configured with Google Colab.
-
-Install the required libraries on your computer using the [pip](https://pip.pypa.io/en/stable/) package manager.
-
-For pip version 19.1 or above:
-
-~~~bash
-pip install -r requirements.txt --user
-~~~
-
-or
-
-~~~bash
-pip3 install -r requirements.txt --user
-~~~
-
-#### Pytorch
-
-Follow the steps for installation given in the official website of [Pytorch](https://pytorch.org).
-
-## About
-
-This project was originally created by Akshay Kumaar M. This "CerebroVision"
-fork is Jai Surya P's modified version; see [prepare_dataset.py](prepare_dataset.py),
-[train.py](train.py), and [inference.py](inference.py) for the current pipeline.
-
-## References
-
-Thanks to [Vinoth Arjun](https://github.com/vinotharjun) for giving ideas for custom dataset class with different real-time augmentations.
-
-The landing-page 3D brain mesh is based on MRI data by [Nevit Dilmen](https://commons.wikimedia.org/wiki/File:3DPX-003765_3DModel_of_Brain_Nevit_Dilmen.stl) and is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+The dataset is attributed to Jun Cheng and is hosted on Figshare. The 3D brain
+mesh used by the web interface is by Nevit Dilmen and is licensed under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 ## License
 
-Copyright 2020 Akshay Kumaar M
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-  http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
-### Research Papers
-
-* [Multi-grade brain tumor classification using deep CNN with extensive data augmentation](https://www.sciencedirect.com/science/article/abs/pii/S1877750318307385)
-
-* [A Deep Learning-Based Framework for Automatic Brain Tumors Classification Using Transfer Learning](https://link.springer.com/article/10.1007/s00034-019-01246-3)
-
-* [Deep Residual Learning for Image Recognition (ResNet)](https://arxiv.org/pdf/1512.03385.pdf)
-
-### Documentations
-
-* [Pytorch](https://pytorch.org/docs/stable/index.html)
-
-## Future Scopes
-
-* Brain Tumor segmentation using GANs.
-* Brain Tumor detection using Object Detection for localization of tumor in a given MRI image of the brain.
-* Improve existing classification model and web interface
+This project is distributed under the Apache License, Version 2.0. See
+[LICENSE](LICENSE) for details.
