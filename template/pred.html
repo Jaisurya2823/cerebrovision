@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CerebroVision — Result</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,560;9..144,620&family=IBM+Plex+Sans:wght@400;500;650&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}"/>
+</head>
+<body>
+
+    <header>
+        <nav>
+            <ul>
+                <li><a href="/">
+                    <img class="logo-mark" src="{{ url_for('static', filename='images/logo.svg') }}" alt="CerebroVision"/>
+                    <p>CerebroVision</p>
+                </a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <section class="result-section">
+        <div class="result-panel">
+            <img class="result-image" src="data:{{ mime_type }};base64,{{ image_data }}" alt="Uploaded MRI scan"/>
+            <div>
+                <p class="result-label">Research-only best match among three tumor categories</p>
+                <h1 class="result-class">{{ pred }}</h1>
+                <p class="result-caveat">The model was trained on tumor cases only. It cannot determine whether a tumor is present or identify a normal scan. This experimental result is not a diagnosis and must not guide treatment decisions.</p>
+                <a href="/" class="go-home-btn">Try another image</a>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p>Made by <a href="https://github.com/Jaisurya2823">JAI SURYA P</a></p>
+        <p class="disclaimer">Research project — not a certified diagnostic tool.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.0/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.0/dist/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js"></script>
+    <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CerebroVision logo">
+  <circle cx="32" cy="32" r="27" fill="none" stroke="#46D7CF" stroke-width="1.6" stroke-dasharray="34 128" stroke-linecap="round" transform="rotate(-54 32 32)" opacity="0.85"/>
+  <circle cx="54.2" cy="11.4" r="2.1" fill="#E8A23D"/>
+  <path d="M16,38 C10,34 10,25 15,19 C13,11 21,6.5 29,8.5 C33,4.5 41,5.5 45,10.5 C51,12.5 53.5,20 49.5,26 C53.5,32 49.5,40 43.5,42 C45.5,48 37.5,52.5 31.5,50.5 C25.5,54.5 17.5,52 15.5,46 C11.5,44 11.5,40 16,38 Z"
+        fill="none" stroke="#46D7CF" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M31,9 C29,18 33,25 29,33 C33,38.5 29,45.5 31,51"
+        fill="none" stroke="#46D7CF" stroke-width="1.4" stroke-linecap="round" opacity="0.8"/>
+</svg>
